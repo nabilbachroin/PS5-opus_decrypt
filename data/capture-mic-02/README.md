@@ -227,6 +227,62 @@ Structural separation is the same as before and is absolute:
 200 bytes with TOC `0xF4`. The extractor reads only `0xA1` Report `0x31`
 frames whose type nibble is 2 and never opens a `0x36` frame.
 
+## ATS3085 DSP decode of the uplink: `results/from3085DSP/`
+
+Status: **Candidate**, measured 2026-09-15. `resultmic_ps5_76.pcm` is a
+hardware decode of the microphone uplink, produced outside this repository from
+`mic_uplink_2_dspslot76.opus_raw` (the 76-byte slot variant). Its provenance
+beyond the file name is not recorded here.
+
+Raw PCM with no header: **2 channels, 24000 Hz, signed 16-bit little-endian**,
+2,974,080 bytes = 3,098 frames = 30.98 s.
+
+`resultmic_ps5_76_add-header.wav` is the same decode with a 78-byte WAV header
+added so a player cannot guess the rate wrongly. Its sample data is
+byte-for-byte identical to the `.pcm`; nothing was resampled or re-levelled.
+
+### Agreement with the reference decode
+
+Compared against `../mic_uplink_2_s16le_stereo_24k.pcm`, aligned from sample 0:
+
+- Pearson correlation **0.99978**; 37.5 % of samples bit-exact.
+- Optimal gain 1.0006, that is **+0.01 dB**. No level error.
+- Error RMS sits **33.5 dB** below the signal, before and after gain correction.
+- Correlation per 2-second window stays between 0.99955 and 1.00000, and the
+  last window is 0.99917. **No drift and no desync**, so the 76-byte slot
+  framing is read correctly end to end.
+- Against the 48 kHz reference the correlation is -0.003, which independently
+  confirms the DSP output is at 24 kHz.
+
+The DSP emitted 3,098 of the 3,109 packets and stops **11 frames (0.11 s)
+early**, at the end only. The capture-02 speaker decode shows the same trait at
+one frame, so a few final frames appear not to be flushed from the pipeline.
+
+**Open question:** 33.5 dB is markedly looser than the 70.4 dB the capture-02
+speaker decode reached against its own reference. The waveform is right, so
+this is not a framing error; fixed-point precision in the super-wideband mode is
+the untested hypothesis. Not investigated.
+
+### "It sounds too fast" is a playback setting, not the data
+
+Recorded because it cost time once. The `.pcm` carries no header, so the player
+must be told the format. Duration by interpretation:
+
+| Interpretation | Duration | Speed |
+| --- | ---: | ---: |
+| **2 ch @ 24000 Hz** (correct) | 30.98 s | 1.00x |
+| 2 ch @ 48000 Hz | 15.49 s | **2x too fast** |
+| 1 ch @ 24000 Hz | 61.96 s | 2x too slow |
+
+Playing it as 48000 Hz is the natural mistake, because every earlier speaker
+file in this repository is 48 kHz. To play the raw file directly:
+
+```text
+ffplay -f s16le -ar 24000 -ac 2 resultmic_ps5_76.pcm
+```
+
+Or use the `_add-header.wav`, which carries the rate itself.
+
 ## Transport quality, against capture-mic-01
 
 | Measure | capture-mic-01 | capture-mic-02 |
